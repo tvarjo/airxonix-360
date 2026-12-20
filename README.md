@@ -6,11 +6,16 @@ Native Xbox 360 port. Download the prebuilt ZIP from [GitHub Releases](https://g
 
 ## Play
 
-1. Download and extract the ZIP.
-2. From your own AirXonix installation, copy `music/00.mus` through `music/09.mus` and `music/29.mus` into `AirXonix/assets/music/`.
-3. Copy the `AirXonix` folder to your Xbox 360 or open it in Xenia. Launch `default.xex`.
+1. Extract the v0.5.5 ZIP and install Python 3.10 or later on your PC.
+2. Open PowerShell in the extracted `AirXonix` folder. Run this command with the path to your own Windows installation, which must contain `program.exe` and `music/`.
 
-The ZIP includes the XEX, Aurora cover files, notices, and an empty music folder. The 11 `.mus` files are not included; the game needs them for music and sound effects.
+   ```powershell
+   python .\extract_assets.py "C:\Games\AirXonix"
+   ```
+
+3. Keep the generated `assets/art/` and `assets/music/` beside `default.xex`. On Xbox 360, copy the folder to a path Aurora scans, such as `Hdd1:\Apps\AirXonix`, and launch the game. In Xenia, open `default.xex` directly.
+
+The extractor supports the Windows release used by the port. It prepares the original 2D textures, upscaled title and UI bitmaps, soundtrack, and sound effects. The 3D mesh pack is embedded in the XEX.
 
 To install the included cover, let Aurora scan AirXonix, then copy `GC41584F4E.asset` into the game's `41584F4E_...` folder under Aurora's `Data/GameData/`. Restart Aurora to reload the artwork.
 
@@ -24,11 +29,15 @@ With WSL Ubuntu and the XSDK/toolchain installed, run this from PowerShell, repl
 wsl.exe -d Ubuntu-26.04 --cd /mnt/d/path/to/airxonix-360/airxonix-360 --exec bash build.sh
 ```
 
-The XEX is written to `airxonix-360/build/airxonix.xex`. Xenia checks:
+The build writes `airxonix-360/build/airxonix.xex` and stages the runtime assets beside it. Run the Xenia checks from the repository root.
 
 ```powershell
 .\airxonix-360\smoke-test.ps1 -Game
 .\airxonix-360\smoke-test.ps1 -Performance
 ```
 
-Controls: D-pad or left stick moves; A selects; B backs out; Start pauses; X restarts; Y saves; left bumper loads. F9 toggles the FPS meter with the keyboard launcher.
+To prepare the public ZIP, run `python .\airxonix-360\package_console.py --without-game-assets`. It includes the extractor and Aurora cover art, with empty folders for the extracted assets.
+
+## Controls
+
+Move with the D-pad or left stick. Press A to select, B to go back, Start to pause, X to restart, Y to save, or left bumper to load. Click the right stick to toggle the FPS meter, or press F9 with the included keyboard launcher.

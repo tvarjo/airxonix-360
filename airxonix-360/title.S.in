@@ -1,4 +1,5 @@
     .section .rodata
+#ifdef AX_TITLE_DIAGNOSTIC
     .balign 4
     .globl airxonix_title_begin
     .globl airxonix_title_end
@@ -11,13 +12,6 @@ airxonix_title_end:
 airxonix_bitmaps_begin:
     .incbin "@BITMAP_PACK@"
 airxonix_bitmaps_end:
-#ifndef AX_TITLE_DIAGNOSTIC
-    .balign 4
-    .globl airxonix_ui_begin
-    .globl airxonix_ui_end
-airxonix_ui_begin:
-    .incbin "@UI_PACK@"
-airxonix_ui_end:
 #endif
     .balign 4
     .globl airxonix_levels_begin

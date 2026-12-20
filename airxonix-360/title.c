@@ -25,13 +25,11 @@ enum {
     BITMAP_HEADER_BYTES = 16
 };
 
+#ifdef AX_TITLE_DIAGNOSTIC
 extern const uint8_t airxonix_title_begin[];
 extern const uint8_t airxonix_title_end[];
 extern const uint8_t airxonix_bitmaps_begin[];
 extern const uint8_t airxonix_bitmaps_end[];
-#ifndef AX_TITLE_DIAGNOSTIC
-extern const uint8_t airxonix_ui_begin[];
-extern const uint8_t airxonix_ui_end[];
 #endif
 
 struct Bitmap {
@@ -47,12 +45,30 @@ static unsigned bitmap_count;
 static uint32_t canvas[CANVAS_WIDTH * CANVAS_HEIGHT];
 static XsdkTexture texture;
 #else
+static uint8_t bitmap_pack[548000];
+static uint8_t ui_pack[6111456];
 static struct Bitmap ui_bitmaps[BITMAP_LIMIT];
 static unsigned ui_count;
 static XsdkTexture output;
 static bool console_display;
 #endif
 static bool wait_for_present(void);
+
+#ifndef AX_TITLE_DIAGNOSTIC
+static bool read_art_pack(const char *path, uint8_t *buffer, size_t size)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        xsdk_log_write("AirXonix: missing %s. Run extract_assets.py before copying the game.", path);
+        return false;
+    }
+    bool ok = fread(buffer, 1, size, file) == size && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!ok)
+        xsdk_log_write("AirXonix: unexpected size or read error in %s", path);
+    return ok;
+}
+#endif
 
 /* program.exe 0x4099c0 indexes records by their stored little-endian lengths. */
 static bool index_bitmaps(const uint8_t *record, const uint8_t *end, unsigned bytes_per_pixel,
@@ -91,6 +107,8 @@ bool ax_draw_title(void)
     if (!title.pixels)
         return false;
     unsigned width = title.width / AX_UI_SCALE, height = title.height / AX_UI_SCALE;
+    if (!width || !height)
+        return false;
     unsigned sx = AX_WIDTH / width, sy = AX_HEIGHT / height;
     unsigned scale = sx < sy ? sx : sy;
     ax_gpu_bitmap(title, (AX_WIDTH - width * scale) / 2, (AX_HEIGHT - height * scale) / 2,
@@ -347,7 +365,21 @@ bool ax_present(void)
 int main(void)
 {
     xsdk_log_set_dbgprint(true);
-    if (!index_bitmaps(airxonix_bitmaps_begin, airxonix_bitmaps_end, 2, bitmaps, &bitmap_count) || bitmap_count == 0) {
+#ifdef AX_TITLE_DIAGNOSTIC
+    const uint8_t *bitmap_start = airxonix_bitmaps_begin;
+    const uint8_t *bitmap_end = airxonix_bitmaps_end;
+#else
+    if (!read_art_pack("game:\\assets\\art\\bitmaps.bin", bitmap_pack, sizeof(bitmap_pack)) ||
+        !read_art_pack("game:\\assets\\art\\ui.argb", ui_pack, sizeof(ui_pack)))
+        return 1;
+    const uint8_t *bitmap_start = bitmap_pack;
+    const uint8_t *bitmap_end = bitmap_pack + sizeof(bitmap_pack);
+    if (!index_bitmaps(ui_pack, ui_pack + sizeof(ui_pack), 4, ui_bitmaps, &ui_count) || !ui_count) {
+        xsdk_log_write("AirXonix: invalid UI bitmap pack");
+        return 1;
+    }
+#endif
+    if (!index_bitmaps(bitmap_start, bitmap_end, 2, bitmaps, &bitmap_count) || bitmap_count == 0) {
         xsdk_log_write("AirXonix: invalid original bitmap pack");
         return 1;
     }
@@ -390,14 +422,14 @@ int main(void)
     if (status == STATUS_SUCCESS) {
         console_display = true;
         status = xsdk_texture_init(&output, XSDK_FORMAT_B8G8R8A8, width, height, 1, true);
-    } else if (status == STATUS_NOT_SUPPORTED) {
+    } else if (status == STATUS_NOT_SUPPORTED || status == STATUS_IO_TIMEOUT) {
+        /* Xenia can report a viewport but leave the display controller's LUT autofill unimplemented. */
+        xsdk_log_write("AirXonix: using emulator presentation (display status %08X)", (unsigned)status);
         width = AX_OUTPUT_WIDTH;
         height = AX_OUTPUT_HEIGHT;
         status = xsdk_texture_create(&output, XSDK_FORMAT_A8R8G8B8, width, height, 1, true);
     }
-    if (status != STATUS_SUCCESS ||
-        !index_bitmaps(airxonix_ui_begin, airxonix_ui_end, 4, ui_bitmaps, &ui_count) || !ui_count ||
-        !ax_gpu_initialize(width, height)) {
+    if (status != STATUS_SUCCESS || !ax_gpu_initialize(width, height)) {
         xsdk_log_write("AirXonix: renderer initialization failed (display status %08X)", (unsigned)status);
         ax_gpu_shutdown();
         if (console_display)

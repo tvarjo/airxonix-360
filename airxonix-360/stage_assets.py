@@ -11,10 +11,11 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def main(source: Path, destination: Path) -> None:
+def read_resources(source: Path, executables: tuple[str, ...]) -> dict[str, bytes]:
     resource_map = json.loads(Path(__file__).with_name("resource-map.json").read_text())
     payloads = {}
-    for executable, mapping in resource_map.items():
+    for executable in executables:
+        mapping = resource_map[executable]
         image = (source / executable).read_bytes()
         if sha256(image) != mapping["sha256"]:
             raise ValueError(f"{executable} differs from the analyzed release")
@@ -23,6 +24,11 @@ def main(source: Path, destination: Path) -> None:
             if len(payload) != size or sha256(payload) != digest:
                 raise ValueError(f"Resource mismatch in {executable}, {kind}/{name}/{language}")
             payloads[f"pe/{executable}/{kind}/{name}/{language}.bin"] = payload
+    return payloads
+
+
+def main(source: Path, destination: Path) -> None:
+    payloads = read_resources(source, ("AirXonix.exe", "program.exe"))
 
     loose_assets = [source / "eng.gif", *sorted((source / "music").glob("*.mus"))]
     if len(loose_assets) != 12:

@@ -57,9 +57,7 @@ def rgb565(bits, keyed):
     return (255, (r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2))
 
 
-def main(assets, output):
-    base = assets / "pe/program.exe"
-    source = (base / "BIN/BMPPACK/1049.bin").read_bytes()
+def build_ui_pack(source, title):
     pack = bytearray()
 
     def add(tag, pixels, width, height, cell, wrap=False):
@@ -83,7 +81,6 @@ def main(assets, output):
     if seen != KEYED | OPAQUE:
         raise ValueError(f"Missing UI resources: {sorted((KEYED | OPAQUE) - seen)}")
 
-    title = (base / "2/TITLE/1049.bin").read_bytes()
     width, height = struct.unpack_from("<II", title, 4)
     stride = (width * 3 + 3) & ~3
     pixels = []
@@ -92,7 +89,15 @@ def main(assets, output):
         pixels.append([(255, r, g, b) for b, g, r in struct.iter_unpack("BBB", row)])
     add("titl", pixels, width, height, (width, height))
     pack.extend(bytes(4))
-    output.write_bytes(pack)
+    return pack
+
+
+def main(assets, output):
+    base = assets / "pe/program.exe"
+    output.write_bytes(build_ui_pack(
+        (base / "BIN/BMPPACK/1049.bin").read_bytes(),
+        (base / "2/TITLE/1049.bin").read_bytes(),
+    ))
     print(f"Upscaled {len(seen) + 1} menu and HUD bitmaps to 3×.")
 
 

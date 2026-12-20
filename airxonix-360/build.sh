@@ -11,7 +11,7 @@ if [[ ! -f "$sdk/cmake/xsdk.cmake" || ! -x "$toolchain/bin/powerpc-xsdk-elf-gcc"
 fi
 
 python3 stage_assets.py .. build/assets
-python3 upscale_ui.py build/assets build/assets/ui.argb
+python3 extract_assets.py .. --output build
 make -C "$sdk" -j "${BUILD_JOBS:-8}" TOOLCHAIN="$toolchain/bin/powerpc-xsdk-elf-" build/libxsdk.a build/host/libxsc.so
 cmake -S . -B build/objects -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$sdk/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$toolchain"
