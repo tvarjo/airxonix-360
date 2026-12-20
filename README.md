@@ -1,64 +1,41 @@
 # AirXonix for Xbox 360
 
-A native Xbox 360 port of AirXonix, built as a PowerPC XEX. The port includes the game, graphics, audio, menus, level data, power-ups, enemy behavior, and save support.
+![AirXonix Xbox 360 cover](assets/cover.png)
 
-## Repository layout
+Native Xbox 360 port. The prebuilt XEX is in [`releases/v0.5.3`](releases/v0.5.3/).
 
-- `airxonix-360/` — port source, assets, build and test scripts, and console packaging script.
-- `airxonix-360/art/cover.png` — cover image included in the console package.
+## Play the prebuilt version
 
-Generated build output is kept out of Git. The original Windows game files and local analysis/build artifacts are not part of this repository.
+1. Download [`default.xex`](releases/v0.5.3/default.xex).
+2. From your own AirXonix installation, copy `music/00.mus` through `music/09.mus` and `music/29.mus` into this layout:
 
-## Build
+   ```text
+   AirXonix/
+   ├── default.xex
+   └── assets/music/  (the 11 copied .mus files)
+   ```
 
-The build scripts use WSL with Ubuntu and the Xbox 360 SDK/toolchain installed at:
+3. Copy the `AirXonix` folder to your Xbox 360 or open it in Xenia. Launch `default.xex`.
 
-```text
-~/.local/share/signal-yard-xsdk/xsdk
-~/.local/share/signal-yard-xsdk/toolchain
-```
+The release folder also has `cover.png` and `boxart.png` for Aurora. The game needs all 11 files for music and sound effects.
 
-From PowerShell at the repository root:
+## Build from source
 
-```powershell
-wsl.exe -d Ubuntu-26.04 --cd /mnt/d/Games/AirXonix/airxonix-360 --exec bash build.sh
-```
+Building additionally needs `AirXonix.exe`, `program.exe`, and `eng.gif` from your own copy of the game. Put them in the repository root, and put the same 11 music files in a root `music/` folder. The asset staging script checks these files against the analyzed release.
 
-The build produces `airxonix-360/build/default.xex` and the required runtime assets.
-
-## Test
-
-Run the Xenia game smoke test:
+Install WSL Ubuntu, Python 3, CMake, Ninja, and the XSDK/toolchain. Then run from PowerShell, replacing the path with your clone location:
 
 ```powershell
-powershell.exe -NoProfile -File .\airxonix-360\smoke-test.ps1 -Game
+wsl.exe -d Ubuntu-26.04 --cd /mnt/d/path/to/airxonix-360/airxonix-360 --exec bash build.sh
 ```
 
-To select the Vulkan renderer:
+The XEX is written to `airxonix-360/build/airxonix.xex`. Run the Xenia checks with:
 
 ```powershell
-powershell.exe -NoProfile -File .\airxonix-360\smoke-test.ps1 -Game -Gpu vulkan
+.\airxonix-360\smoke-test.ps1 -Game
+.\airxonix-360\smoke-test.ps1 -Performance
 ```
 
-Run the performance test with:
+## Controls
 
-```powershell
-powershell.exe -NoProfile -File .\airxonix-360\smoke-test.ps1 -Performance
-```
-
-The smoke-test script expects Xenia Canary at `D:\Games\xenia_canary_netplay_windows\xenia_canary_netplay.exe`. Adjust the script or install Xenia at that path if your setup differs.
-
-## Package for Xbox 360
-
-After building, create a console-ready ZIP with:
-
-```powershell
-python .\airxonix-360\package_console.py
-```
-
-The package is written to `airxonix-360/build/AirXonix-Xbox360-0.5.3-with-cover.zip`. Extract it to a folder on a FAT32 USB drive or the console's `Hdd1:\Games` directory, then launch `AirXonix\default.xex` from Aurora or XeXMenu. The package includes the game assets, license notices, and cover image files alongside the XEX for launcher cover discovery.
-
-## Notes
-
-- Target hardware is an Xbox 360 running homebrew such as Aurora or XeXMenu. Xenia is used for testing; passing an emulator test does not guarantee testing on every console configuration.
-- Source and asset notices are included under `airxonix-360/`.
+D-pad or left stick moves. A selects, B backs out, Start pauses, X restarts, Y saves, and left bumper loads. F9 toggles the FPS meter when using the included keyboard launcher.

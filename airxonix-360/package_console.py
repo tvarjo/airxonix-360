@@ -12,7 +12,7 @@ def main() -> None:
     if len(music) != 11:
         raise ValueError("Build the port first to stage the original 11 audio files")
 
-    cover = project / "art/cover.png"
+    cover = project.parent / "assets/cover.png"
     files = {
         "default.xex": build / "airxonix.xex",
         "XSDK-LICENSE.txt": build / "XSDK-LICENSE.txt",
