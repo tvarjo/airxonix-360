@@ -12,6 +12,8 @@ Native Xbox 360 port. Download the prebuilt ZIP from [GitHub Releases](https://g
 
 The ZIP includes the XEX, Aurora cover files, notices, and an empty music folder. The 11 `.mus` files are not included; the game needs them for music and sound effects.
 
+To install the included cover, let Aurora scan AirXonix, then copy `GC41584F4E.asset` into the game's `41584F4E_...` folder under Aurora's `Data/GameData/`. Restart Aurora to reload the artwork.
+
 ## Build
 
 Building also needs `AirXonix.exe`, `program.exe`, and `eng.gif` from your own game copy. Put them in the repository root and put the same 11 music files in its `music/` folder. The staging script checks these against the analyzed release.

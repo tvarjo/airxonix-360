@@ -47,8 +47,8 @@ static struct {
     XsdkDepthStencilState depth[DEPTH_COUNT];
 } gpu;
 
-static const XsdkTiling tiling = {
-    .width = AX_OUTPUT_WIDTH, .height = AX_OUTPUT_HEIGHT, .samples = 2,
+static XsdkTiling tiling = {
+    .samples = 2,
     .targets = {{ .format = XSDK_TARGET_8_8_8_8 }}, .count = 1, .depth = true
 };
 
@@ -90,8 +90,10 @@ static const XsdkTexture *load_texture(struct AxTexture source)
     return texture;
 }
 
-bool ax_gpu_initialize(void)
+bool ax_gpu_initialize(unsigned width, unsigned height)
 {
+    tiling.width = width;
+    tiling.height = height;
     static const XsdkVertexElement layout[] = {
         {.usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT4, .offset_bytes = offsetof(struct Vertex, position)},
         {.usage = XSDK_USAGE_COLOR, .format = XSDK_VERTEX_FLOAT4, .offset_bytes = offsetof(struct Vertex, color)},

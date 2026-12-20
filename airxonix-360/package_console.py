@@ -27,11 +27,12 @@ def main() -> None:
         "THIRD-PARTY-NOTICES.md": build / "THIRD-PARTY-NOTICES.md",
         "cover.png": cover,
         "boxart.png": cover,
+        "GC41584F4E.asset": project.parent / "assets/GC41584F4E.asset",
     }
     if not args.without_music:
         files.update({f"assets/music/{track.name}": track for track in music})
 
-    output_name = "AirXonix-Xbox360-v0.5.3.zip" if args.without_music else "AirXonix-Xbox360-with-cover.zip"
+    output_name = "AirXonix-Xbox360-v0.5.4.zip" if args.without_music else "AirXonix-Xbox360-with-cover.zip"
     output = build / output_name
     temporary = output.with_suffix(".zip.tmp")
     try:
@@ -41,7 +42,11 @@ def main() -> None:
                 package.writestr("AirXonix/assets/music/", "")
                 package.writestr(
                     "AirXonix/README.txt",
-                    "Copy music/00.mus through music/09.mus and music/29.mus from your own AirXonix installation into assets/music.\n",
+                    "Copy music/00.mus through music/09.mus and music/29.mus "
+                    "from your own AirXonix installation into assets/music.\n"
+                    "After Aurora scans the game, you can copy GC41584F4E.asset into "
+                    "Aurora's Data/GameData/41584F4E_... folder for the AirXonix entry "
+                    "and restart Aurora to display the cover.\n",
                 )
             for name, source in files.items():
                 package.write(source, f"AirXonix/{name}")

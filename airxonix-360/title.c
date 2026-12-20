@@ -9,6 +9,7 @@
 #include <xsdk/gpu.h>
 #include <xsdk/kernel.h>
 #include <xsdk/log.h>
+#include <xsdk/present.h>
 #include <xsdk/texture.h>
 #include <xsdk/thread.h>
 
@@ -49,6 +50,7 @@ static XsdkTexture texture;
 static struct Bitmap ui_bitmaps[BITMAP_LIMIT];
 static unsigned ui_count;
 static XsdkTexture output;
+static bool console_display;
 #endif
 static bool wait_for_present(void);
 
@@ -169,7 +171,7 @@ bool ax_capture_frame(const char *path)
     enum { CAPTURE_WIDTH = CANVAS_WIDTH, CAPTURE_HEIGHT = CANVAS_HEIGHT };
     const uint32_t *pixels = canvas;
 #else
-    enum { CAPTURE_WIDTH = AX_OUTPUT_WIDTH, CAPTURE_HEIGHT = AX_OUTPUT_HEIGHT };
+    const unsigned CAPTURE_WIDTH = output.width, CAPTURE_HEIGHT = output.height;
     if (!wait_for_present())
         return false;
     uint32_t *pixels = malloc(CAPTURE_WIDTH * CAPTURE_HEIGHT * sizeof(*pixels));
@@ -184,21 +186,27 @@ bool ax_capture_frame(const char *path)
 #endif
         return false;
     }
-    enum { HEADER = 54, ROW_BYTES = CAPTURE_WIDTH * 3 };
+    enum { HEADER = 54 };
+    const unsigned row_bytes = (CAPTURE_WIDTH * 3u + 3u) & ~3u;
     uint8_t header[HEADER] = {'B', 'M'};
-    ax_write_le32(header + 2, HEADER + ROW_BYTES * CAPTURE_HEIGHT);
+    ax_write_le32(header + 2, HEADER + row_bytes * CAPTURE_HEIGHT);
     ax_write_le32(header + 10, HEADER);
     ax_write_le32(header + 14, 40);
     ax_write_le32(header + 18, CAPTURE_WIDTH);
     ax_write_le32(header + 22, CAPTURE_HEIGHT);
     header[26] = 1;
     header[28] = 24;
-    ax_write_le32(header + 34, ROW_BYTES * CAPTURE_HEIGHT);
+    ax_write_le32(header + 34, row_bytes * CAPTURE_HEIGHT);
     bool ok = fwrite(header, 1, HEADER, file) == HEADER;
-    for (int y = CAPTURE_HEIGHT - 1; y >= 0 && ok; --y) {
-        uint8_t row[ROW_BYTES];
+    for (unsigned y = CAPTURE_HEIGHT; y-- > 0 && ok;) {
+        uint8_t row[row_bytes];
+        memset(row + CAPTURE_WIDTH * 3u, 0, row_bytes - CAPTURE_WIDTH * 3u);
         for (unsigned x = 0; x < CAPTURE_WIDTH; ++x) {
             uint32_t pixel = pixels[y * CAPTURE_WIDTH + x];
+#ifndef AX_TITLE_DIAGNOSTIC
+            if (console_display)
+                pixel >>= 8;
+#endif
             row[x * 3] = (uint8_t)pixel;
             row[x * 3 + 1] = (uint8_t)(pixel >> 8);
             row[x * 3 + 2] = (uint8_t)(pixel >> 16);
@@ -313,11 +321,25 @@ bool ax_present(void)
     xsdk_texture_upload(&texture, 0, canvas, CANVAS_WIDTH * sizeof(canvas[0]));
     submit_frame(&texture);
 #else
+    if (console_display) {
+        uint32_t address;
+        if (xsdk_present_begin(&address, 1000) != STATUS_SUCCESS) {
+            xsdk_log_write("AirXonix: timed out waiting for the console display");
+            return false;
+        }
+        xsdk_texture_attach(&output, xsdk_present_pixels(address));
+    }
     if (!ax_gpu_render(&output)) {
         xsdk_log_write("AirXonix: native frame submission failed");
         return false;
     }
-    submit_frame(&output);
+    if (console_display) {
+        xsdk_present_end();
+        present_fence = xsdk_gpu_fence();
+        present_pending = true;
+    } else {
+        submit_frame(&output);
+    }
 #endif
     return true;
 }
@@ -363,13 +385,24 @@ int main(void)
     }
     int result = presented ? 0 : 1;
 #else
-    if (!index_bitmaps(airxonix_ui_begin, airxonix_ui_end, 4, ui_bitmaps, &ui_count) || !ui_count ||
-        xsdk_texture_create(&output, XSDK_FORMAT_A8R8G8B8,
-                            AX_OUTPUT_WIDTH, AX_OUTPUT_HEIGHT, 1, true) != STATUS_SUCCESS ||
-        !ax_gpu_initialize()) {
-        xsdk_log_write("AirXonix: 1080p renderer initialization failed");
+    uint32_t width = AX_OUTPUT_WIDTH, height = AX_OUTPUT_HEIGHT;
+    NTSTATUS status = xsdk_present_open(XSDK_DISPLAY_720P, 3, 1, &width, &height);
+    if (status == STATUS_SUCCESS) {
+        console_display = true;
+        status = xsdk_texture_init(&output, XSDK_FORMAT_B8G8R8A8, width, height, 1, true);
+    } else if (status == STATUS_NOT_SUPPORTED) {
+        width = AX_OUTPUT_WIDTH;
+        height = AX_OUTPUT_HEIGHT;
+        status = xsdk_texture_create(&output, XSDK_FORMAT_A8R8G8B8, width, height, 1, true);
+    }
+    if (status != STATUS_SUCCESS ||
+        !index_bitmaps(airxonix_ui_begin, airxonix_ui_end, 4, ui_bitmaps, &ui_count) || !ui_count ||
+        !ax_gpu_initialize(width, height)) {
+        xsdk_log_write("AirXonix: renderer initialization failed (display status %08X)", (unsigned)status);
         ax_gpu_shutdown();
-        if (output.texels)
+        if (console_display)
+            xsdk_present_close();
+        else if (output.texels)
             xsdk_texture_free(&output);
         xsdk_gpu_close();
         return 1;
@@ -379,10 +412,15 @@ int main(void)
 #endif
     if (!wait_for_present())
         result = 1;
+#ifndef AX_TITLE_DIAGNOSTIC
+    if (console_display)
+        xsdk_present_close();
+#endif
     if (NT_SUCCESS(xsdk_gpu_close())) {
 #ifndef AX_TITLE_DIAGNOSTIC
         ax_gpu_shutdown();
-        xsdk_texture_free(&output);
+        if (!console_display)
+            xsdk_texture_free(&output);
 #else
         xsdk_texture_free(&texture);
 #endif

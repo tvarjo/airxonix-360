@@ -7,7 +7,7 @@
 
 enum { AX_OUTPUT_WIDTH = 1920, AX_OUTPUT_HEIGHT = 1080 };
 
-bool ax_gpu_initialize(void);
+bool ax_gpu_initialize(unsigned width, unsigned height);
 void ax_gpu_shutdown(void);
 void ax_gpu_begin(uint32_t background);
 void ax_gpu_triangle(struct AxProjectedVertex a, struct AxProjectedVertex b, struct AxProjectedVertex c,
