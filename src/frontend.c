@@ -50,8 +50,7 @@ static struct App app;
 static struct AxGame test_game;
 static unsigned scene_triangles;
 
-extern const uint8_t airxonix_levels_begin[], airxonix_levels_end[];
-extern const uint8_t airxonix_waves_begin[], airxonix_waves_end[];
+static uint8_t level_pack[AX_LEVELS_BYTES];
 
 #define TAG(text) AX_TAG((text)[0], (text)[1], (text)[2], (text)[3])
 
@@ -1380,9 +1379,11 @@ int ax_run_frontend(void)
         xsdk_log_write("AirXonix: invalid original 3D meshes or texture atlas");
         return 1;
     }
-    size_t levels_bytes = (uintptr_t)airxonix_levels_end - (uintptr_t)airxonix_levels_begin;
-    size_t wave_bytes = (uintptr_t)airxonix_waves_end - (uintptr_t)airxonix_waves_begin;
-    if (!ax_catalog_open(&app.catalog, airxonix_levels_begin, levels_bytes)) {
+    uint8_t wave_index[AX_WAVE_INDEX_BYTES];
+    if (!ax_asset_read("game:\\assets\\data\\levels.bin", level_pack, sizeof(level_pack)) ||
+        !ax_asset_read("game:\\assets\\data\\waves.bin", wave_index, sizeof(wave_index)))
+        return 1;
+    if (!ax_catalog_open(&app.catalog, level_pack, sizeof(level_pack))) {
         xsdk_log_write("AirXonix: invalid original level catalog");
         return 1;
     }
@@ -1398,7 +1399,7 @@ int ax_run_frontend(void)
     uint8_t saved_filter;
     app.soften_effects = !(app.storage && ax_storage_read("audio-filter.bin", &saved_filter, sizeof(saved_filter)) &&
                            saved_filter == 0);
-    app.audio = wave_bytes == AX_WAVE_INDEX_BYTES && ax_audio_start(airxonix_waves_begin);
+    app.audio = ax_audio_start(wave_index);
     if (app.audio) {
         apply_volume(&app);
         ax_audio_soften_effects(app.soften_effects);

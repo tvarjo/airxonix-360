@@ -84,6 +84,7 @@ if ($Game -or $Performance) {
     Copy-Item -LiteralPath (Join-Path $build 'airxonix.xex') -Destination $gameXex
     Copy-Item -LiteralPath (Join-Path $build 'assets\music') -Destination $gameAssets -Recurse
     Copy-Item -LiteralPath (Join-Path $build 'assets\art') -Destination $gameAssets -Recurse
+    Copy-Item -LiteralPath (Join-Path $build 'assets\data') -Destination $gameAssets -Recurse
     $testMarker = Join-Path $gameRoot 'port-test.txt'
     if ($Performance) {
         Set-Content -LiteralPath $testMarker -Value '3' -Encoding Ascii

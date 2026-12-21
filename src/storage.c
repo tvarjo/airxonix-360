@@ -8,6 +8,20 @@
 static XsdkSave save;
 static bool mounted;
 
+bool ax_asset_read(const char *path, void *bytes, size_t length)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        xsdk_log_write("AirXonix: missing %s. Run extract_assets.py before copying the game.", path);
+        return false;
+    }
+    bool ok = fread(bytes, 1, length, file) == length && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!ok)
+        xsdk_log_write("AirXonix: unexpected size or read error in %s", path);
+    return ok;
+}
+
 bool ax_storage_open(void)
 {
     if (mounted)

@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "presentation.h"
 #include "raster3d.h"
+#include "storage.h"
 #include "wire.h"
 
 #include <math.h>
@@ -60,7 +61,7 @@ enum { UI_ATLAS_SIZE = 256 * AX_UI_SCALE };
 static uint8_t menu_atlas[UI_ATLAS_SIZE * UI_ATLAS_SIZE * 4];
 static uint8_t label_atlas[UI_ATLAS_SIZE * UI_ATLAS_SIZE * 4];
 
-extern const uint8_t airxonix_meshes_begin[], airxonix_meshes_end[];
+static uint8_t mesh_pack[85012];
 
 static float read_float(const uint8_t *bytes)
 {
@@ -72,9 +73,11 @@ static float read_float(const uint8_t *bytes)
 
 static bool read_models(void)
 {
-    const uint8_t *source = airxonix_meshes_begin;
-    const uint8_t *end = airxonix_meshes_end;
-    if ((uintptr_t)end - (uintptr_t)source < 8 || memcmp(source, "AXM2", 4) != 0 ||
+    if (!ax_asset_read("game:\\assets\\art\\meshes.axm", mesh_pack, sizeof(mesh_pack)))
+        return false;
+    const uint8_t *source = mesh_pack;
+    const uint8_t *end = mesh_pack + sizeof(mesh_pack);
+    if (memcmp(source, "AXM2", 4) != 0 ||
         ax_read_le32(source + 4) != MODEL_COUNT)
         return false;
     source += 8;

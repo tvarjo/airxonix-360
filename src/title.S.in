@@ -1,5 +1,4 @@
     .section .rodata
-#ifdef AX_TITLE_DIAGNOSTIC
     .balign 4
     .globl airxonix_title_begin
     .globl airxonix_title_end
@@ -12,23 +11,4 @@ airxonix_title_end:
 airxonix_bitmaps_begin:
     .incbin "@BITMAP_PACK@"
 airxonix_bitmaps_end:
-#endif
-    .balign 4
-    .globl airxonix_levels_begin
-    .globl airxonix_levels_end
-airxonix_levels_begin:
-    .incbin "@LEVEL_PACK@"
-airxonix_levels_end:
-    .balign 4
-    .globl airxonix_waves_begin
-    .globl airxonix_waves_end
-airxonix_waves_begin:
-    .incbin "@WAVE_INDEX@"
-airxonix_waves_end:
-    .balign 4
-    .globl airxonix_meshes_begin
-    .globl airxonix_meshes_end
-airxonix_meshes_begin:
-    .incbin "@MESH_PACK@"
-airxonix_meshes_end:
     .section .note.GNU-stack,"",@progbits

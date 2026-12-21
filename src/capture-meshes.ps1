@@ -1,11 +1,13 @@
-param([Parameter(Mandatory = $true)][int] $ProcessId)
+param(
+    [Parameter(Mandatory = $true)][string] $Folder,
+    [Parameter(Mandatory = $true)][string] $OutputPath
+)
 
 $ErrorActionPreference = 'Stop'
-$reference = Join-Path $PSScriptRoot 'build\windows-reference\program.exe'
+$reference = Join-Path $Folder 'program.exe'
 $originalDigest = '438afaad4bc584c0fee6d46fad9a98b69a288d37b2cf21e650f041dcb2735120'
-$game = Get-Process -Id $ProcessId
-if ($game.Path -ne $reference -or (Get-FileHash -LiteralPath $reference).Hash -ne $originalDigest) {
-    throw 'Select the isolated copy of the analyzed AirXonix release.'
+if ((Get-FileHash -LiteralPath $reference).Hash -ne $originalDigest) {
+    throw 'program.exe differs from the supported Windows release.'
 }
 
 Add-Type @'
@@ -17,6 +19,12 @@ using System.Text;
 
 public static class AirXonixMeshCapture
 {
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDlgItem(IntPtr window, int id);
+
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool ReadProcessMemory(
         IntPtr process, IntPtr address, [Out] byte[] bytes, UIntPtr length, out UIntPtr read);
@@ -121,6 +129,35 @@ public static class AirXonixMeshCapture
 }
 '@
 
-$destination = Join-Path $PSScriptRoot 'original-meshes.axm'
-[AirXonixMeshCapture]::Write($game.Handle, $game.MainModule.BaseAddress.ToInt64(), $destination)
-Get-FileHash -LiteralPath $destination | Select-Object Hash, Path
+$game = Start-Process -FilePath $reference -WorkingDirectory $Folder -WindowStyle Hidden -PassThru
+try {
+    $start = [IntPtr]::Zero
+    for ($i = 0; $i -lt 100 -and $start -eq [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 100
+        $game.Refresh()
+        if ($game.HasExited) { throw 'AirXonix exited before the setup dialog opened.' }
+        $start = [AirXonixMeshCapture]::GetDlgItem($game.MainWindowHandle, 1007)
+    }
+    if ($start -eq [IntPtr]::Zero) { throw 'The Windows game setup button did not appear.' }
+    if (![AirXonixMeshCapture]::PostMessage($start, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) {
+        throw 'Could not start the Windows game.'
+    }
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Milliseconds 250
+        if ($game.HasExited) { throw 'AirXonix exited before the 3D meshes loaded.' }
+        try {
+            [AirXonixMeshCapture]::Write($game.Handle, $game.MainModule.BaseAddress.ToInt64(), $OutputPath)
+            break
+        }
+        catch {
+            if ($i -eq 39) { throw }
+        }
+    }
+}
+finally {
+    if (!$game.HasExited -and (!$game.CloseMainWindow() -or !$game.WaitForExit(2000))) {
+        Stop-Process -Id $game.Id
+        $game.WaitForExit()
+    }
+    $game.Dispose()
+}

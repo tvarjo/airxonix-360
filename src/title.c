@@ -4,6 +4,7 @@
 #ifndef AX_TITLE_DIAGNOSTIC
 #include "frontend.h"
 #include "gpu3d.h"
+#include "storage.h"
 #endif
 
 #include <xsdk/gpu.h>
@@ -53,22 +54,6 @@ static XsdkTexture output;
 static bool console_display;
 #endif
 static bool wait_for_present(void);
-
-#ifndef AX_TITLE_DIAGNOSTIC
-static bool read_art_pack(const char *path, uint8_t *buffer, size_t size)
-{
-    FILE *file = fopen(path, "rb");
-    if (!file) {
-        xsdk_log_write("AirXonix: missing %s. Run extract_assets.py before copying the game.", path);
-        return false;
-    }
-    bool ok = fread(buffer, 1, size, file) == size && fgetc(file) == EOF && !ferror(file);
-    fclose(file);
-    if (!ok)
-        xsdk_log_write("AirXonix: unexpected size or read error in %s", path);
-    return ok;
-}
-#endif
 
 /* program.exe 0x4099c0 indexes records by their stored little-endian lengths. */
 static bool index_bitmaps(const uint8_t *record, const uint8_t *end, unsigned bytes_per_pixel,
@@ -369,8 +354,8 @@ int main(void)
     const uint8_t *bitmap_start = airxonix_bitmaps_begin;
     const uint8_t *bitmap_end = airxonix_bitmaps_end;
 #else
-    if (!read_art_pack("game:\\assets\\art\\bitmaps.bin", bitmap_pack, sizeof(bitmap_pack)) ||
-        !read_art_pack("game:\\assets\\art\\ui.argb", ui_pack, sizeof(ui_pack)))
+    if (!ax_asset_read("game:\\assets\\art\\bitmaps.bin", bitmap_pack, sizeof(bitmap_pack)) ||
+        !ax_asset_read("game:\\assets\\art\\ui.argb", ui_pack, sizeof(ui_pack)))
         return 1;
     const uint8_t *bitmap_start = bitmap_pack;
     const uint8_t *bitmap_end = bitmap_pack + sizeof(bitmap_pack);
