@@ -5,6 +5,8 @@ import argparse
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+GAME_FOLDER = "airxonix360"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -43,22 +45,21 @@ def main() -> None:
     try:
         with ZipFile(temporary, "w", ZIP_DEFLATED) as package:
             if args.without_game_assets:
-                package.writestr("AirXonix/assets/", "")
-                package.writestr("AirXonix/assets/art/", "")
-                package.writestr("AirXonix/assets/music/", "")
+                for directory in ("assets/", "assets/art/", "assets/music/"):
+                    package.writestr(f"{GAME_FOLDER}/{directory}", "")
                 package.writestr(
-                    "AirXonix/README.txt",
+                    f"{GAME_FOLDER}/README.txt",
                     "On your PC, install Python 3.10 or later. Open PowerShell in this folder and run:\n"
                     '  python .\\extract_assets.py "C:\\Games\\AirXonix"\n'
                     "Use the path to your own Windows installation containing program.exe and music.\n"
-                    "Keep assets/art and assets/music beside default.xex. Copy this folder "
-                    "to a path Aurora scans, or open default.xex in Xenia.\n"
+                    "Keep assets/art and assets/music beside default.xex. Copy the airxonix360 "
+                    "folder to a path Aurora scans, or open default.xex in Xenia.\n"
                     "After Aurora scans the game, you can copy GC41584F4E.asset into "
                     "Aurora's Data/GameData/41584F4E_... folder for the AirXonix entry "
                     "and restart Aurora to display the cover.\n",
                 )
             for name, source in files.items():
-                package.write(source, f"AirXonix/{name}")
+                package.write(source, f"{GAME_FOLDER}/{name}")
         temporary.replace(output)
     finally:
         temporary.unlink(missing_ok=True)
