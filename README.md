@@ -19,24 +19,48 @@ The extractor supports the Windows release used by the port. It prepares the 2D 
 
 To install the included cover, let Aurora scan AirXonix, then copy `GC41584F4E.asset` into the game's `41584F4E_...` folder under Aurora's `Data/GameData/`. Restart Aurora to reload the artwork.
 
-## Build
+## Build from source
 
-Building also needs `AirXonix.exe`, `program.exe`, and `eng.gif` from your own game copy. Put them in the repository root and put the same 11 music files in its `music/` folder. The staging script checks these against the analyzed release.
+The [prebuilt ZIP](https://github.com/tvarjo/airxonix360/releases) only needs Windows and Python for asset extraction. Use these steps if you want to compile the XEX yourself.
 
-With WSL Ubuntu and the XSDK/toolchain installed, run this from PowerShell, replacing the path with your clone location:
+1. On Windows, clone this repo to a Windows drive. Inside WSL 2, set up XSDK, its PowerPC compiler, and the `glslang-xenon` shader compiler. Follow sections 1–4 of the [XSDK setup guide](https://github.com/xenosworks/xsdk/blob/main/docs/GETTING_STARTED.md). The paths in step 3 below match the guide's defaults.
+2. Copy these files from your Windows installation to the **repository root**, next to `README.md`.
+
+   ```text
+   airxonix360/
+     src/
+     AirXonix.exe
+     program.exe
+     eng.gif
+     music/       00.mus through 09.mus, plus 29.mus
+   ```
+
+3. Open PowerShell in the repository root and enter `wsl.exe`. In the WSL shell, run:
+
+   ```bash
+   XSDK_ROOT="$HOME/xsdk" XSDK_TOOLCHAIN="$HOME/xsdk-gcc" bash ./src/build.sh
+   ```
+
+   If you installed XSDK elsewhere, point `XSDK_ROOT` at its checkout and `XSDK_TOOLCHAIN` at the directory containing `bin/powerpc-xsdk-elf-gcc`.
+
+The script verifies the Windows inputs, extracts the assets using Windows PowerShell for the mesh capture, and writes `src/build/airxonix.xex` with `src/build/assets/` beside it. To try the build in Xenia, open `src/build/airxonix.xex`.
+
+### Optional checks and packaging
+
+Run these commands from PowerShell at the repository root. Replace the example Xenia path with the location of your emulator.
 
 ```powershell
-wsl.exe -d Ubuntu-26.04 --cd /mnt/d/path/to/airxonix360/src --exec bash build.sh
+.\src\smoke-test.ps1 -Game -Xenia "C:\Tools\Xenia\xenia_canary.exe"
+.\src\smoke-test.ps1 -Performance -Xenia "C:\Tools\Xenia\xenia_canary.exe"
 ```
 
-The build writes `src/build/airxonix.xex` and stages the runtime assets beside it. Run the Xenia checks from the repository root.
+To build the public ZIP with the extractor and empty asset folders, run:
 
 ```powershell
-.\src\smoke-test.ps1 -Game
-.\src\smoke-test.ps1 -Performance
+python .\src\package_console.py --without-game-assets
 ```
 
-To prepare the public ZIP, run `python .\src\package_console.py --without-game-assets`. It includes the extractor and Aurora cover art, with empty folders for the extracted assets.
+The ZIP is written to `src/build/AirXonix-Xbox360-v0.5.6.zip`.
 
 ## Controls
 
